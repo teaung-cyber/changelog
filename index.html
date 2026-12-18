@@ -130,6 +130,7 @@
   async function gh(path, opts = {}, c = cfg) {
     const r = await fetch("https://api.github.com/" + path, {
       ...opts,
+      cache: "no-store",   // GitHub marks lists cacheable for 60s; always ask for fresh data
       headers: {
         "Accept": "application/vnd.github+json",
         "Authorization": "Bearer " + c.token,
@@ -307,9 +308,13 @@
     const touch = matchMedia("(pointer: coarse)").matches;   // on phones Enter = new line, use the button
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !touch) { e.preventDefault(); send(); }
   });
+  // Phones pause timers while the screen is off or another app is open: check right away on return.
+  const wake = () => { if (cfg && !$("app").hidden) poll(); };
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) { unread = 0; document.title = "Changelog"; }
+    if (!document.hidden) { unread = 0; document.title = "Changelog"; wake(); }
   });
+  window.addEventListener("focus", wake);
+  window.addEventListener("pageshow", e => { if (e.persisted) wake(); });
 
   // ---------- Start ----------
   async function start() {

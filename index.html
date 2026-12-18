@@ -116,7 +116,7 @@
 <script>
 (() => {
   const KEY = "changelog.cfg";
-  const POLL_MS = 5000;
+  const POLL_MS = 2000;
   const PAGE = 50;
   const $ = id => document.getElementById(id);
 
@@ -134,9 +134,11 @@
       headers: {
         "Accept": "application/vnd.github+json",
         "Authorization": "Bearer " + c.token,
-        ...(opts.body ? { "Content-Type": "application/json" } : {})
+        ...(opts.body ? { "Content-Type": "application/json" } : {}),
+        ...(opts.headers || {})
       }
     });
+    if (opts.raw && (r.ok || r.status === 304)) return r;
     if (!r.ok) {
       const e = new Error(r.status === 401 ? "토큰이 맞지 않아요."
                         : r.status === 404 ? "저장소를 찾을 수 없어요. 이름과 초대 수락 여부를 확인하세요."
@@ -246,9 +248,17 @@
     markSeen();
   }
 
+  // "Nothing changed" answers (304) don't count against GitHub's hourly limit,
+  // so checking every 2 seconds stays well inside it.
+  let pollTag = "", polling = false;
   async function poll() {
+    if (polling) return;
+    polling = true;
     try {
-      const page = await gh(listPath(1, 30));
+      const r = await gh(listPath(1, 30), { raw: true, headers: pollTag ? { "If-None-Match": pollTag } : {} });
+      if (r.status === 304) { $("status").textContent = ""; return; }
+      pollTag = r.headers.get("ETag") || "";
+      const page = await r.json();
       let fresh = 0;
       for (const c of page) {
         if (!entries.has(c.id) && c.user.login !== me) fresh++;
@@ -265,6 +275,8 @@
     } catch (e) {
       $("status").textContent = e.message;
       if (e.status === 401) showSetup(e.message);
+    } finally {
+      polling = false;
     }
   }
 

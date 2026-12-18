@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changelog</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --line: #d0d7de;
+    --soft: #f6f8fa; --hash: #9a6700; --me: #0969da; --you: #1a7f37;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 14px/1.5 -apple-system, "Segoe UI", "Noto Sans KR", "Malgun Gothic", sans-serif; }
+  header { border-bottom: 1px solid var(--line); background: var(--soft); }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 20px; }
+  header .wrap { display: flex; align-items: center; gap: 12px; height: 52px; }
+  header h1 { font-size: 16px; font-weight: 600; margin: 0; }
+  header .crumb { color: var(--muted); font-size: 13px; }
+  header .sp { flex: 1; }
+  header button { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 12px; }
+  header button:hover { color: var(--fg); text-decoration: underline; }
+
+  .compose { margin: 20px 0 8px; border: 1px solid var(--line); border-radius: 6px; }
+  .compose textarea { width: 100%; border: 0; resize: vertical; min-height: 56px; padding: 10px 12px;
+                      font: inherit; outline: none; border-radius: 6px 6px 0 0; }
+  .compose .bar { display: flex; align-items: center; justify-content: space-between;
+                  border-top: 1px solid var(--line); background: var(--soft); padding: 6px 10px;
+                  border-radius: 0 0 6px 6px; font-size: 12px; color: var(--muted); }
+  .btn { background: #1f883d; color: #fff; border: 1px solid rgba(31,35,40,.15); border-radius: 6px;
+         padding: 4px 14px; font: 600 13px/20px inherit; cursor: pointer; }
+  .bar .btn { margin-left: auto; }
+  .btn:disabled { opacity: .6; cursor: default; }
+
+  .day { margin: 22px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted);
+         display: flex; align-items: center; gap: 8px; }
+  .day::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+  ul.log { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; }
+  ul.log li { display: grid; grid-template-columns: 64px 92px 1fr auto; gap: 10px; align-items: baseline;
+              padding: 7px 12px; border-top: 1px solid var(--line); }
+  ul.log li:first-child { border-top: 0; }
+  ul.log li.new { background: #fff8c5; }
+  .h { font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--hash); }
+  .a { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .a.me { color: var(--me); } .a.you { color: var(--you); }
+  .t { white-space: pre-wrap; word-break: break-word; }
+  .w { white-space: nowrap; font-size: 12px; color: var(--muted); text-align: right; }
+  .more { display: block; margin: 16px auto 40px; background: var(--soft); border: 1px solid var(--line);
+          border-radius: 6px; padding: 5px 16px; cursor: pointer; font: inherit; font-size: 13px; }
+  .empty, .status { color: var(--muted); font-size: 13px; padding: 14px 0; }
+
+  #setup { max-width: 520px; margin: 48px auto; padding: 0 20px; }
+  #setup h2 { font-size: 20px; margin: 0 0 6px; }
+  #setup p { color: var(--muted); margin: 0 0 20px; font-size: 13px; }
+  #setup label { display: block; font-weight: 600; font-size: 13px; margin: 14px 0 6px; }
+  #setup input { width: 100%; padding: 6px 10px; font: inherit; border: 1px solid var(--line);
+                 border-radius: 6px; background: var(--soft); }
+  #setup .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  #setup .err { color: #cf222e; font-size: 13px; margin-top: 12px; min-height: 18px; }
+  #setup .btn { margin-top: 18px; }
+  [hidden] { display: none !important; }
+
+  /* Phones: hash · author · time on one line, text underneath */
+  @media (max-width: 600px) {
+    .wrap { padding: 0 12px; }
+    header .crumb { display: none; }
+    .compose { margin-top: 12px; }
+    .compose textarea { font-size: 16px; }          /* stops iOS zooming in */
+    .compose .bar .tip { display: none; }
+    ul.log li { grid-template-columns: auto 1fr auto; gap: 2px 8px; padding: 8px 10px; }
+    ul.log li .t { grid-column: 1 / -1; grid-row: 2; }
+    #setup { margin-top: 28px; }
+    #setup input { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>Changelog</h1>
+    <span class="crumb" id="crumb"></span>
+    <span class="sp"></span>
+    <button id="reset" hidden>settings</button>
+  </div>
+</header>
+
+<!-- First-run settings -->
+<section id="setup" hidden>
+  <h2>Connect repository</h2>
+  <p>This is saved only in this browser.</p>
+  <label for="f-repo">Repository</label>
+  <input id="f-repo" placeholder="owner/repo-name" autocomplete="off">
+  <div class="hint">예: myid/study-notes</div>
+  <label for="f-token">Access token</label>
+  <input id="f-token" type="password" placeholder="ghp_..." autocomplete="off">
+  <div class="hint">GitHub → Settings → Developer settings → Personal access tokens (classic), "repo" 체크</div>
+  <div class="err" id="f-err"></div>
+  <button class="btn" id="f-save">Connect</button>
+</section>
+
+<!-- Main view -->
+<main class="wrap" id="app" hidden>
+  <div class="compose">
+    <textarea id="msg" placeholder="Add an entry…"></textarea>
+    <div class="bar">
+      <span class="tip">Enter: 보내기 · Shift+Enter: 줄바꿈</span>
+      <button class="btn" id="send">Commit</button>
+    </div>
+  </div>
+  <div id="list"></div>
+  <div class="status" id="status"></div>
+  <button class="more" id="more" hidden>Load older entries</button>
+</main>
+
+<script>
+(() => {
+  const KEY = "changelog.cfg";
+  const POLL_MS = 5000;
+  const PAGE = 50;
+  const $ = id => document.getElementById(id);
+
+  let cfg = JSON.parse(localStorage.getItem(KEY) || "null");
+  let me = "";
+  let entries = new Map();   // id -> comment
+  let seen = new Set();      // ids already shown once (for the highlight)
+  let nextPage = 2, hasMore = false, unread = 0, timer = null;
+
+  // ---------- GitHub API ----------
+  async function gh(path, opts = {}, c = cfg) {
+    const r = await fetch("https://api.github.com/" + path, {
+      ...opts,
+      headers: {
+        "Accept": "application/vnd.github+json",
+        "Authorization": "Bearer " + c.token,
+        ...(opts.body ? { "Content-Type": "application/json" } : {})
+      }
+    });
+    if (!r.ok) {
+      const e = new Error(r.status === 401 ? "토큰이 맞지 않아요."
+                        : r.status === 404 ? "저장소를 찾을 수 없어요. 이름과 초대 수락 여부를 확인하세요."
+                        : "GitHub 오류 (" + r.status + ")");
+      e.status = r.status;
+      throw e;
+    }
+    return r.status === 204 ? null : r.json();
+  }
+  const listPath = (page, per = PAGE) =>
+    `repos/${cfg.repo}/issues/comments?sort=created&direction=desc&per_page=${per}&page=${page}`;
+
+  // Both people share one issue titled "notes"; create it if it does not exist yet.
+  async function findOrCreateIssue(c) {
+    const issues = await gh(`repos/${c.repo}/issues?state=all&per_page=100`, {}, c);
+    const hit = issues.find(i => !i.pull_request && i.title === "notes");
+    if (hit) return hit.number;
+    const made = await gh(`repos/${c.repo}/issues`,
+      { method: "POST", body: JSON.stringify({ title: "notes" }) }, c);
+    return made.number;
+  }
+
+  // ---------- Setup ----------
+  function showSetup(msg = "") {
+    clearInterval(timer);
+    $("app").hidden = true; $("reset").hidden = true; $("setup").hidden = false;
+    $("f-repo").value = cfg?.repo || "";
+    $("f-token").value = "";
+    $("f-err").textContent = msg;
+    $("crumb").textContent = "";
+  }
+
+  $("f-save").onclick = async () => {
+    const c = {
+      repo: $("f-repo").value.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\/$/, ""),
+      token: $("f-token").value.trim()
+    };
+    if (!/^[\w.-]+\/[\w.-]+$/.test(c.repo)) return $("f-err").textContent = "저장소는 아이디/저장소이름 형식으로 적어주세요.";
+    if (!c.token) return $("f-err").textContent = "토큰을 입력해 주세요.";
+    $("f-save").disabled = true; $("f-err").textContent = "연결 중…";
+    try {
+      c.issue = await findOrCreateIssue(c);
+      cfg = c;
+      localStorage.setItem(KEY, JSON.stringify(cfg));
+      start();
+    } catch (e) {
+      $("f-err").textContent = e.message;
+    } finally {
+      $("f-save").disabled = false;
+    }
+  };
+
+  $("reset").onclick = () => showSetup();
+
+  // ---------- Rendering ----------
+  const esc = s => s.replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  const hash = id => (id % 268435456).toString(16).padStart(7, "0");
+  const dayLabel = d => {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const that = new Date(d); that.setHours(0, 0, 0, 0);
+    const diff = Math.round((today - that) / 86400000);
+    if (diff === 0) return "Today";
+    if (diff === 1) return "Yesterday";
+    return d.toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "short" });
+  };
+  const timeLabel = d => d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+
+  function render() {
+    const all = [...entries.values()].sort((a, b) => b.created_at.localeCompare(a.created_at));
+    if (!all.length) {
+      $("list").innerHTML = '<div class="empty">No entries yet.</div>';
+      return;
+    }
+    let html = "", curDay = "";
+    for (const c of all) {
+      const d = new Date(c.created_at);
+      const day = dayLabel(d);
+      if (day !== curDay) {
+        if (curDay) html += "</ul>";
+        html += `<div class="day">${esc(day)}</div><ul class="log">`;
+        curDay = day;
+      }
+      const isNew = seen.size && !seen.has(c.id) && c.user.login !== me;
+      html += `<li class="${isNew ? "new" : ""}">
+        <span class="h">${hash(c.id)}</span>
+        <span class="a ${c.user.login === me ? "me" : "you"}">${esc(c.user.login)}</span>
+        <span class="t">${esc(c.body || "")}</span>
+        <span class="w" title="${esc(d.toLocaleString("ko-KR"))}">${timeLabel(d)}</span>
+      </li>`;
+    }
+    html += "</ul>";
+    $("list").innerHTML = html;
+    $("more").hidden = !hasMore;
+  }
+
+  function markSeen() {
+    for (const id of entries.keys()) seen.add(id);
+  }
+
+  // ---------- Data ----------
+  async function loadFirst() {
+    const page = await gh(listPath(1));
+    entries = new Map(page.map(c => [c.id, c]));
+    hasMore = page.length === PAGE;
+    nextPage = 2;
+    render();
+    markSeen();
+  }
+
+  async function poll() {
+    try {
+      const page = await gh(listPath(1, 30));
+      let fresh = 0;
+      for (const c of page) {
+        if (!entries.has(c.id) && c.user.login !== me) fresh++;
+        entries.set(c.id, c);
+      }
+      if (fresh) {
+        render();
+        markSeen();
+        if (document.hidden) { unread += fresh; document.title = "Changelog •"; }
+      } else {
+        render();   // keeps edits in sync
+      }
+      $("status").textContent = "";
+    } catch (e) {
+      $("status").textContent = e.message;
+      if (e.status === 401) showSetup(e.message);
+    }
+  }
+
+  $("more").onclick = async () => {
+    $("more").disabled = true;
+    try {
+      const page = await gh(listPath(nextPage));
+      page.forEach(c => entries.set(c.id, c));
+      hasMore = page.length === PAGE;
+      nextPage++;
+      markSeen();
+      render();
+    } catch (e) {
+      $("status").textContent = e.message;
+    } finally {
+      $("more").disabled = false;
+    }
+  };
+
+  async function send() {
+    const body = $("msg").value.trim();
+    if (!body) return;
+    $("send").disabled = true;
+    try {
+      const c = await gh(`repos/${cfg.repo}/issues/${cfg.issue}/comments`,
+        { method: "POST", body: JSON.stringify({ body }) });
+      entries.set(c.id, c);
+      seen.add(c.id);
+      $("msg").value = "";
+      render();
+    } catch (e) {
+      $("status").textContent = "보내지 못했어요: " + e.message;
+    } finally {
+      $("send").disabled = false;
+      $("msg").focus();
+    }
+  }
+
+  $("send").onclick = send;
+  $("msg").addEventListener("keydown", e => {
+    const touch = matchMedia("(pointer: coarse)").matches;   // on phones Enter = new line, use the button
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !touch) { e.preventDefault(); send(); }
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) { unread = 0; document.title = "Changelog"; }
+  });
+
+  // ---------- Start ----------
+  async function start() {
+    $("setup").hidden = true; $("app").hidden = false; $("reset").hidden = false;
+    $("crumb").textContent = cfg.repo;
+    $("list").innerHTML = '<div class="empty">Loading…</div>';
+    try {
+      me = (await gh("user")).login;
+      await loadFirst();
+    } catch (e) {
+      return showSetup(e.message);
+    }
+    clearInterval(timer);
+    timer = setInterval(poll, POLL_MS);
+    $("msg").focus();
+  }
+
+  cfg ? start() : showSetup();
+})();
+</script>
+</body>
+</html>
